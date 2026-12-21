@@ -9,9 +9,75 @@ Future<void> main() async {
   runApp(MaterialApp(
     title: 'Pelacak Kebiasaan Sehat',
     debugShowCheckedModeBanner: false,
-    theme: ThemeData(colorSchemeSeed: const Color(0xFF006D77)),
+    theme: tema(),
     home: Beranda(store),
   ));
+}
+
+const biru = Color(0xFF0B6E99);
+const tinta = Color(0xFF12344D);
+const latar = Color(0xFFEEF6F9);
+
+ThemeData tema() => ThemeData(
+      colorScheme: ColorScheme.fromSeed(seedColor: biru, primary: biru),
+      scaffoldBackgroundColor: latar,
+      appBarTheme: const AppBarTheme(
+          backgroundColor: latar,
+          foregroundColor: tinta,
+          titleTextStyle: TextStyle(
+              color: tinta, fontSize: 26, fontWeight: FontWeight.w800)),
+      cardTheme: const CardThemeData(
+          color: Colors.white, elevation: 0, margin: EdgeInsets.only(top: 12)),
+      inputDecorationTheme: const InputDecorationTheme(
+          filled: true, fillColor: Colors.white, border: OutlineInputBorder()),
+    );
+
+Widget kartu(Widget isi) =>
+    Card(child: Padding(padding: const EdgeInsets.all(16), child: isi));
+
+const warnaKartu = [
+  Color(0xFF7B4FD6),
+  Color(0xFF1E9E6A),
+  Color(0xFFE0527A),
+  Color(0xFF2F6FE0),
+];
+
+/// Gambar api; abu-abu jika streak masih 0.
+Widget api(int streak) => Column(mainAxisSize: MainAxisSize.min, children: [
+      Icon(Icons.local_fire_department,
+          size: 44,
+          color: streak > 0 ? const Color(0xFFFF6B1A) : Colors.grey),
+      Text('$streak hari',
+          style: const TextStyle(color: tinta, fontWeight: FontWeight.w800)),
+    ]);
+
+/// Gelas yang airnya naik sesuai progres minum.
+Widget gelas(int total, int target) {
+  final isi = (total / target).clamp(0.0, 1.0).toDouble();
+  return Container(
+    width: 160,
+    height: 210,
+    clipBehavior: Clip.antiAlias,
+    foregroundDecoration: BoxDecoration(
+        border: Border.all(color: tinta, width: 4),
+        borderRadius:
+            const BorderRadius.vertical(bottom: Radius.circular(44))),
+    decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(44))),
+    child: Stack(alignment: Alignment.bottomCenter, children: [
+      AnimatedContainer(
+          duration: const Duration(milliseconds: 500),
+          curve: Curves.easeOut,
+          width: 160,
+          height: 210 * isi,
+          color: const Color(0xFF7FD0EA)),
+      Center(
+          child: Text('${(total * 100 / target).floor()}%',
+              style: const TextStyle(
+                  color: tinta, fontSize: 40, fontWeight: FontWeight.w800))),
+    ]),
+  );
 }
 
 class Beranda extends StatefulWidget {
@@ -50,9 +116,15 @@ class _BerandaState extends State<Beranda> with WidgetsBindingObserver {
         listenable: s,
         builder: (context, _) => Scaffold(
           appBar: AppBar(title: Text(['Hari ini', 'Riwayat', 'Profil'][tab])),
-          body: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [hariIni, riwayat, profil][tab](),
+          body: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [hariIni, riwayat, profil][tab](),
+              ),
+            ),
           ),
           floatingActionButton: tab == 0
               ? FloatingActionButton.extended(
@@ -84,28 +156,50 @@ class _BerandaState extends State<Beranda> with WidgetsBindingObserver {
         s.kebiasaan.where((k) => k.selesai.contains(kunci(now))).length;
     final semua = s.kebiasaan.length + 1;
     return [
-      Text('$beres dari $semua kebiasaan selesai'),
-      const SizedBox(height: 8),
-      LinearProgressIndicator(value: beres / semua, minHeight: 8),
-      const SizedBox(height: 24),
-      Center(
-        child: SizedBox(
-          width: 180,
-          height: 180,
-          child: Stack(fit: StackFit.expand, children: [
-            CircularProgressIndicator(
-              value: (total / target).clamp(0, 1).toDouble(),
-              strokeWidth: 16,
-              backgroundColor: Colors.black12,
-            ),
-            Center(
-                child: Text('$total\ndari $target ml',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleLarge)),
-          ]),
+      Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+              colors: [Color(0xFF2F6FE0), Color(0xFF12B5B0)]),
+          borderRadius: BorderRadius.circular(24),
+        ),
+        child: Row(children: [
+          const Icon(Icons.water_drop, size: 56, color: Colors.white),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Text(
+                '${s.nama.isEmpty ? 'Halo!' : 'Halo, ${s.nama}!'}\nAyo minum air hari ini.',
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700)),
+          ),
+        ]),
+      ),
+      Card(
+        color: const Color(0xFFFFF1DC),
+        child: ListTile(
+          contentPadding: const EdgeInsets.all(12),
+          leading: api(hitungStreak(s.airTercapai, now)),
+          title: const Text('Streak minum air'),
+          subtitle: const Text('Capai target tiap hari agar api tetap menyala.'),
         ),
       ),
-      const SizedBox(height: 16),
+      kartu(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('$beres dari $semua kebiasaan selesai'),
+        const SizedBox(height: 8),
+        LinearProgressIndicator(
+            value: beres / semua,
+            minHeight: 10,
+            borderRadius: BorderRadius.circular(8)),
+      ])),
+      const SizedBox(height: 24),
+      Center(child: gelas(total, target)),
+      const SizedBox(height: 12),
+      Text('$total dari $target ml',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: 12),
       Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
         for (final ml in [250, 500])
           FilledButton(onPressed: () => s.minum(ml), child: Text('+$ml ml')),
@@ -115,18 +209,31 @@ class _BerandaState extends State<Beranda> with WidgetsBindingObserver {
             onPressed: total > 0 ? s.batalMinum : null,
             child: const Text('Batalkan terakhir')),
       ]),
-      const Divider(height: 32),
+      const SizedBox(height: 16),
       if (s.kebiasaan.isEmpty)
         const Text('Belum ada kebiasaan lain. Tambahkan, misalnya olahraga.'),
       for (final k in s.kebiasaan)
-        CheckboxListTile(
-          title: Text(k.nama),
-          value: k.selesai.contains(kunci(now)),
-          onChanged: (_) => s.centang(k),
-          secondary: IconButton(
-              tooltip: 'Hapus',
-              icon: const Icon(Icons.delete_outline),
-              onPressed: () => konfirmasiHapus(k)),
+        Card(
+          color: Color.lerp(Colors.white,
+              warnaKartu[s.kebiasaan.indexOf(k) % warnaKartu.length], 0.15),
+          child: CheckboxListTile(
+            activeColor:
+                warnaKartu[s.kebiasaan.indexOf(k) % warnaKartu.length],
+            title: Text(k.nama,
+                style: const TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: Row(children: [
+              const Icon(Icons.local_fire_department,
+                  color: Color(0xFFFF6B1A)),
+              Text(
+                  'Streak ${hitungStreak((d) => k.selesai.contains(kunci(d)), now)} hari'),
+            ]),
+            value: k.selesai.contains(kunci(now)),
+            onChanged: (_) => s.centang(k),
+            secondary: IconButton(
+                tooltip: 'Hapus',
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () => konfirmasiHapus(k)),
+          ),
         ),
       const SizedBox(height: 80),
     ];
@@ -141,12 +248,12 @@ class _BerandaState extends State<Beranda> with WidgetsBindingObserver {
 
   Widget baris(String judul, bool Function(DateTime) tercapai) {
     final now = DateTime.now();
-    final warna = Theme.of(context).colorScheme.primary;
-    return Padding(
-      padding: const EdgeInsets.only(top: 20),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('$judul: streak ${hitungStreak(tercapai, now)} hari',
-            style: Theme.of(context).textTheme.titleMedium),
+    return kartu(
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          Text(judul, style: Theme.of(context).textTheme.titleLarge),
+          api(hitungStreak(tercapai, now)),
+        ]),
         const SizedBox(height: 8),
         Wrap(spacing: 4, runSpacing: 4, children: [
           for (var i = 29; i >= 0; i--)
@@ -159,7 +266,9 @@ class _BerandaState extends State<Beranda> with WidgetsBindingObserver {
                 height: 28,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: tercapai(mundur(now, i)) ? warna : Colors.black12,
+                  color: tercapai(mundur(now, i))
+                      ? const Color(0xFFFF6B1A)
+                      : Colors.black12,
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text('${mundur(now, i).day}',
